@@ -33,7 +33,7 @@ router.get("/", validateRequest({ query: propertyQuerySchema }), catchAsync(asyn
 
 router.get("/:id", validateRequest({ params: propertyIdSchema }), catchAsync(async (req, res) => {
   const property = await prisma.property.findUnique({
-    where: { id: req.params.id },
+    where: { id: String(req.params.id) },
     include: { ...propertyInclude, reviews: { include: { tenant: { select: { id: true, name: true } } }, orderBy: { createdAt: "desc" } } },
   });
   if (!property) throw new AppError(404, "Property was not found");
@@ -46,7 +46,7 @@ router.post("/", authenticate, authorize(Role.LANDLORD), validateRequest({ body:
 }));
 
 router.patch("/:id", authenticate, authorize(Role.LANDLORD, Role.ADMIN), validateRequest({ params: propertyIdSchema, body: updatePropertySchema }), catchAsync(async (req, res) => {
-  const existing = await prisma.property.findUnique({ where: { id: req.params.id } });
+  const existing = await prisma.property.findUnique({ where: { id: String(req.params.id) } });
   if (!existing) throw new AppError(404, "Property was not found");
   if (req.user!.role !== Role.ADMIN && existing.ownerId !== req.user!.id) throw new AppError(403, "You can only update your own properties");
   const property = await prisma.property.update({ where: { id: existing.id }, data: req.body, include: propertyInclude });
@@ -54,7 +54,7 @@ router.patch("/:id", authenticate, authorize(Role.LANDLORD, Role.ADMIN), validat
 }));
 
 router.delete("/:id", authenticate, authorize(Role.LANDLORD, Role.ADMIN), validateRequest({ params: propertyIdSchema }), catchAsync(async (req, res) => {
-  const existing = await prisma.property.findUnique({ where: { id: req.params.id }, include: { _count: { select: { leases: true } } } });
+  const existing = await prisma.property.findUnique({ where: { id: String(req.params.id) }, include: { _count: { select: { leases: true } } } });
   if (!existing) throw new AppError(404, "Property was not found");
   if (req.user!.role !== Role.ADMIN && existing.ownerId !== req.user!.id) throw new AppError(403, "You can only delete your own properties");
   if (existing._count.leases > 0) throw new AppError(409, "A property with lease history cannot be deleted; mark it inactive instead");

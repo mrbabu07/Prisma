@@ -34,9 +34,10 @@ router.get("/users", validateRequest({ query: adminListQuerySchema }), catchAsyn
 }));
 
 router.patch("/users/:id/status", validateRequest({ params: userIdSchema, body: userStatusSchema }), catchAsync(async (req, res) => {
-  if (req.params.id === req.user!.id && !req.body.isActive) throw new AppError(400, "You cannot deactivate your own admin account");
+  const userId = String(req.params.id);
+  if (userId === req.user!.id && !req.body.isActive) throw new AppError(400, "You cannot deactivate your own admin account");
   const user = await prisma.user.update({
-    where: { id: req.params.id }, data: { isActive: req.body.isActive },
+    where: { id: userId }, data: { isActive: req.body.isActive },
     select: { id: true, name: true, email: true, role: true, isActive: true },
   });
   sendResponse(res, { message: `User ${user.isActive ? "activated" : "deactivated"} successfully`, data: user });

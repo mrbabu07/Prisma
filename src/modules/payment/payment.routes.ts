@@ -55,11 +55,12 @@ router.get("/mine", authorize(Role.TENANT), catchAsync(async (req, res) => {
 }));
 
 router.get("/confirm/:sessionId", authorize(Role.TENANT, Role.ADMIN), validateRequest({ params: sessionIdSchema }), catchAsync(async (req, res) => {
-  const payment = await prisma.payment.findUnique({ where: { stripeSessionId: req.params.sessionId } });
+  const sessionId = String(req.params.sessionId);
+  const payment = await prisma.payment.findUnique({ where: { stripeSessionId: sessionId } });
   if (!payment) throw new AppError(404, "Payment was not found");
   if (req.user!.role !== Role.ADMIN && payment.tenantId !== req.user!.id) throw new AppError(403, "You cannot access this payment");
 
-  const session = await requireStripe().checkout.sessions.retrieve(req.params.sessionId);
+  const session = await requireStripe().checkout.sessions.retrieve(sessionId);
   const updated = session.payment_status === "paid"
     ? await prisma.payment.update({
       where: { id: payment.id },

@@ -44,7 +44,7 @@ router.get("/received", authorize(Role.LANDLORD), catchAsync(async (req, res) =>
 }));
 
 router.patch("/:id/status", authorize(Role.LANDLORD), validateRequest({ params: applicationIdSchema, body: decideApplicationSchema }), catchAsync(async (req, res) => {
-  const application = await prisma.application.findUnique({ where: { id: req.params.id }, include: { property: true } });
+  const application = await prisma.application.findUnique({ where: { id: String(req.params.id) }, include: { property: true } });
   if (!application) throw new AppError(404, "Application was not found");
   if (application.property.ownerId !== req.user!.id) throw new AppError(403, "You can only decide applications for your properties");
   if (application.status !== ApplicationStatus.PENDING) throw new AppError(409, "This application has already been decided");
@@ -80,7 +80,7 @@ router.patch("/:id/status", authorize(Role.LANDLORD), validateRequest({ params: 
 }));
 
 router.patch("/:id/cancel", authorize(Role.TENANT), validateRequest({ params: applicationIdSchema }), catchAsync(async (req, res) => {
-  const application = await prisma.application.findUnique({ where: { id: req.params.id } });
+  const application = await prisma.application.findUnique({ where: { id: String(req.params.id) } });
   if (!application) throw new AppError(404, "Application was not found");
   if (application.tenantId !== req.user!.id) throw new AppError(403, "You can only cancel your own applications");
   if (application.status !== ApplicationStatus.PENDING) throw new AppError(409, "Only pending applications can be cancelled");
