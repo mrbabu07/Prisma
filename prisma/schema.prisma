@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TENANT
+  LANDLORD
+  ADMIN
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RENTED
+  INACTIVE
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum LeaseStatus {
+  ACTIVE
+  COMPLETED
+  TERMINATED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  phone        String?
+  role         Role
+  isActive     Boolean       @default(true)
+  properties   Property[]    @relation("PropertyOwner")
+  applications Application[] @relation("TenantApplications")
+  leases       Lease[]       @relation("TenantLeases")
+  payments     Payment[]
+  reviews      Review[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Property {
+  id           String         @id @default(cuid())
+  title        String
+  description  String
+  address      String
+  city         String
+  bedrooms     Int
+  bathrooms    Int
+  rent         Decimal        @db.Decimal(10, 2)
+  securityFee  Decimal        @default(0) @db.Decimal(10, 2)
+  images       String[]
+  amenities    String[]
+  status       PropertyStatus @default(AVAILABLE)
+  ownerId      String
+  owner        User           @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  applications Application[]
+  leases       Lease[]
+  reviews      Review[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([city, status])
+  @@index([ownerId])
+}
+
+model Application {
+  id         String            @id @default(cuid())
+  message    String?
+  status     ApplicationStatus @default(PENDING)
+  propertyId String
+  property   Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     User              @relation("TenantApplications", fields: [tenantId], references: [id], onDelete: Cascade)
+  lease      Lease?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([propertyId, tenantId])
+  @@index([tenantId, status])
+}
+
+model Lease {
+  id            String      @id @default(cuid())
+  startDate     DateTime
+  endDate       DateTime
+  monthlyRent   Decimal     @db.Decimal(10, 2)
+  securityFee   Decimal     @db.Decimal(10, 2)
+  status        LeaseStatus @default(ACTIVE)
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id])
+  propertyId    String
+  property      Property    @relation(fields: [propertyId], references: [id])
+  tenantId      String
+  tenant        User        @relation("TenantLeases", fields: [tenantId], references: [id])
+  payments      Payment[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([tenantId, status])
+  @@index([propertyId])
+}
+
+model Payment {
+  id                      String        @id @default(cuid())
+  amount                  Decimal       @db.Decimal(10, 2)
+  currency                String        @default("usd")
+  status                  PaymentStatus @default(PENDING)
+  stripeSessionId         String?       @unique
+  stripePaymentIntentId   String?       @unique
+  paidAt                  DateTime?
+  leaseId                 String
+  lease                   Lease         @relation(fields: [leaseId], references: [id])
+  tenantId                String
+  tenant                  User          @relation(fields: [tenantId], references: [id])
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  @@index([leaseId, status])
+  @@index([tenantId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  rating     Int
+  comment    String?
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     User     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([propertyId, tenantId])
+}
