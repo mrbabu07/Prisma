@@ -55,14 +55,16 @@ router.patch("/:id/status", authorize(Role.LANDLORD), validateRequest({ params: 
   }
 
   const approved = await prisma.$transaction(async (tx) => {
-    const currentProperty = await tx.property.findUnique({ where: { id: application.propertyId } });
-    if (currentProperty?.status !== PropertyStatus.AVAILABLE) throw new AppError(409, "Property is no longer available");
+    const claimed = await tx.property.updateMany({
+      where: { id: application.propertyId, status: PropertyStatus.AVAILABLE },
+      data: { status: PropertyStatus.RENTED },
+    });
+    if (claimed.count !== 1) throw new AppError(409, "Property is no longer available");
 
     await tx.application.updateMany({
       where: { propertyId: application.propertyId, id: { not: application.id }, status: ApplicationStatus.PENDING },
       data: { status: ApplicationStatus.REJECTED },
     });
-    await tx.property.update({ where: { id: application.propertyId }, data: { status: PropertyStatus.RENTED } });
     return tx.application.update({
       where: { id: application.id },
       data: {
