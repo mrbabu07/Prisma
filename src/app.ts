@@ -2,7 +2,9 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import swaggerUi from "swagger-ui-express";
 import { env } from "./config/env";
+import { openApiDocument } from "./docs/openapi";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { stripeWebhookHandler } from "./modules/payment/payment.routes";
 import { apiRouter } from "./routes";
@@ -18,6 +20,8 @@ app.use(express.urlencoded({ extended: true }));
 
 app.get("/", (_req, res) => res.json({ success: true, message: "RentNest API is running", data: { version: "1.0.0" } }));
 app.get("/health", (_req, res) => res.json({ success: true, message: "Healthy", data: { uptime: process.uptime() } }));
+app.get("/api-docs.json", (_req, res) => res.json(openApiDocument));
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: "RentNest API Docs" }));
 app.use("/api/v1", apiRouter);
 
 app.use(notFoundHandler);
